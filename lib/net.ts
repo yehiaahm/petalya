@@ -1,4 +1,4 @@
-import { proxyConfigFromEnv, resolveClientIp, UNKNOWN_IP } from './client-ip';
+import { normalizeIp, proxyConfigFromEnv, resolveClientIp, UNKNOWN_IP } from './client-ip';
 
 /** Client address + a tiny in-memory rate limiter shared by the public endpoints. */
 
@@ -10,6 +10,12 @@ import { proxyConfigFromEnv, resolveClientIp, UNKNOWN_IP } from './client-ip';
  */
 let warned = false;
 export function clientIp(req: Request) {
+  // Phone build: the Cloudflare Pages address forwards the visitor's address together with a shared secret.
+  const originKey = process.env.ORIGIN_KEY;
+  if (originKey && req.headers.get('x-origin-key') === originKey) {
+    const visitor = normalizeIp(req.headers.get('x-visitor-ip'));
+    if (visitor) return visitor;
+  }
   const ip = resolveClientIp(req.headers, proxyConfigFromEnv(process.env));
   if (ip === UNKNOWN_IP && process.env.NODE_ENV === 'production' && !warned) {
     warned = true;
